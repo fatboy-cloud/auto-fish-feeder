@@ -21,29 +21,29 @@
 #include <AccelStepper.h>
 
 // ---------- Wi-Fi / dashboard (edit these) ----------
-const char* WIFI_SSID     = "YOUR_WIFI_NAME";
-const char* WIFI_PASS     = "YOUR_WIFI_PASSWORD";
-const char* HOSTNAME      = "fish-feeder";              // reachable as fish-feeder.local
+const char* WIFI_SSID     = "SpectrumSetup-C9_2GEXT";
+const char* WIFI_PASS     = "rocketbasket739";
+const char* FEEDER_HOSTNAME      = "fish-feeder";              // reachable as fish-feeder.local
 const char* DASHBOARD_URL = "";                         // e.g. "http://192.168.1.50:3000/api/feeder"
 const unsigned long PUSH_HEARTBEAT_MS = 30000;          // push at least this often while idle
 
 // ---------- Pins ----------
-const uint8_t IN1 = 25;       // ULN2003 IN1
-const uint8_t IN2 = 26;       // ULN2003 IN2
-const uint8_t IN3 = 27;       // ULN2003 IN3
-const uint8_t IN4 = 32;       // ULN2003 IN4
-const uint8_t HOME_PIN = 33;  // limit switch between this pin and GND (internal pull-up)
-const uint8_t LED_PIN  = 2;   // status LED (on-board LED on most DevKits)
+const uint8_t STEP_IN1 = 25;       // ULN2003 IN1
+const uint8_t STEP_IN2 = 26;       // ULN2003 IN2
+const uint8_t STEP_IN3 = 27;       // ULN2003 IN3
+const uint8_t STEP_IN4 = 32;       // ULN2003 IN4
+const uint8_t FEEDER_HOME_PIN = 33;  // limit switch between this pin and GND (internal pull-up)
+const uint8_t FEEDER_LED_PIN  = 2;   // status LED (on-board LED on most DevKits)
 
-// The 28BYJ-48 coil order is IN1, IN3, IN2, IN4
-AccelStepper stepper(AccelStepper::HALF4WIRE, IN1, IN3, IN2, IN4);
+// The 28BYJ-48 coil order is IN1, IN3, IN2, IN4 on the ULN2003
+AccelStepper stepper(AccelStepper::HALF4WIRE, STEP_IN1, STEP_IN3, STEP_IN2, STEP_IN4);
 
 // ---------- Feeder settings ----------
 const float         STEPS_PER_REV  = 4075.77;   // half-steps per output revolution
 const float         ANGLE_DEG      = 22.5;      // rotation per move (use 360.0 / 14 for a 14-pocket wheel)
 const uint8_t       REPS           = 7;         // number of moves
 const unsigned long INTERVAL_MS    = 10000;     // time between moves
-const long          HOME_OFFSET    = 0;         // half-steps from switch trigger to "zero"; tune
+const long          HOME_OFFSET    = 10;         // half-steps from switch trigger to "zero"; tune
 const long          MAX_HOME_STEPS = 4400;      // one rev plus margin, then give up
 const float         HOME_SPEED     = 400;       // steps/sec while homing
 
@@ -61,7 +61,8 @@ bool          netReady     = false;    // mDNS started for the current Wi-Fi con
 
 WebServer server(80);
 
-const char* stateName(State s) {
+// These take int, not State: the Arduino IDE auto-inserts prototypes above the enum definition
+const char* stateName(int s) {
   switch (s) {
     case ST_HOME_CLEAR:  return "homing";
     case ST_HOME_SEEK:   return "homing";
@@ -73,8 +74,8 @@ const char* stateName(State s) {
   }
 }
 
-void setState(State s) {
-  state = s;
+void setState(int s) {
+  state = (State)s;
   statusDirty = true;
 }
 
@@ -90,7 +91,7 @@ bool switchPressed() {
   static bool lastRaw = false;
   static bool stable = false;
   static unsigned long lastChange = 0;
-  bool raw = (digitalRead(HOME_PIN) == LOW);
+  bool raw = (digitalRead(FEEDER_HOME_PIN) == LOW);
   if (raw != lastRaw) {
     lastRaw = raw;
     lastChange = millis();
@@ -143,8 +144,8 @@ void pushStatus() {
 // ---------- Setup ----------
 void setup() {
   Serial.begin(115200);
-  pinMode(HOME_PIN, INPUT_PULLUP);
-  pinMode(LED_PIN, OUTPUT);
+  pinMode(FEEDER_HOME_PIN, INPUT_PULLUP);
+  pinMode(FEEDER_LED_PIN, OUTPUT);
 
   stepper.setMaxSpeed(600);
   stepper.setAcceleration(300);
@@ -152,7 +153,7 @@ void setup() {
 
   // Wi-Fi starts in the background so it never delays homing or feeding
   WiFi.mode(WIFI_STA);
-  WiFi.setHostname(HOSTNAME);
+  WiFi.setHostname(FEEDER_HOSTNAME);
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   configTime(0, 0, "pool.ntp.org");            // UTC epoch for timestamps; syncs once online
@@ -174,9 +175,9 @@ void loop() {
   // (Re)start mDNS whenever Wi-Fi comes up
   if (WiFi.status() == WL_CONNECTED && !netReady) {
     netReady = true;
-    if (MDNS.begin(HOSTNAME)) MDNS.addService("http", "tcp", 80);
+    if (MDNS.begin(FEEDER_HOSTNAME)) MDNS.addService("http", "tcp", 80);
     Serial.printf("Wi-Fi up. http://%s/status  (or http://%s.local/status)\n",
-                  WiFi.localIP().toString().c_str(), HOSTNAME);
+                  WiFi.localIP().toString().c_str(), FEEDER_HOSTNAME);
     statusDirty = true;
   } else if (WiFi.status() != WL_CONNECTED && netReady) {
     netReady = false;
@@ -241,14 +242,14 @@ void loop() {
       break;
 
     case ST_DONE:
-      digitalWrite(LED_PIN, HIGH);              // done indicator
+      digitalWrite(FEEDER_LED_PIN, HIGH);              // done indicator
       break;
 
     case ST_ERROR: {                            // blink without blocking
       static unsigned long lastBlink = 0;
       if (millis() - lastBlink >= 200) {
         lastBlink = millis();
-        digitalWrite(LED_PIN, !digitalRead(LED_PIN));
+        digitalWrite(FEEDER_LED_PIN, !digitalRead(FEEDER_LED_PIN));
       }
       break;
     }

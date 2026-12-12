@@ -21,8 +21,8 @@
 #include <AccelStepper.h>
 
 // ---------- Wi-Fi / dashboard (edit these) ----------
-const char* WIFI_SSID     = "SpectrumSetup-C9_2GEXT";
-const char* WIFI_PASS     = "rocketbasket739";
+const char* WIFI_SSID     = "your wifi";
+const char* WIFI_PASS     = "yourpassword";
 const char* FEEDER_HOSTNAME      = "fish-feeder";              // reachable as fish-feeder.local
 const char* DASHBOARD_URL = "";                         // e.g. "http://192.168.1.50:3000/api/feeder"
 const unsigned long PUSH_HEARTBEAT_MS = 30000;          // push at least this often while idle
